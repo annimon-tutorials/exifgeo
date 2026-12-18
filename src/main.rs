@@ -79,14 +79,10 @@ fn main() -> ExitCode {
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
         .filter(|entry| {
-            match entry
-                .path()
+            matches!(entry.path()
                 .extension()
-                .and_then(|ext| ext.to_str().map(|s| s.to_lowercase()))
-            {
-                Some(ref e) if SUPPORTED_EXTENSIONS.contains(&e.as_str()) => true,
-                _ => false,
-            }
+                .and_then(|ext| ext.to_str()
+                .map(|s| s.to_lowercase())), Some(ref e) if SUPPORTED_EXTENSIONS.contains(&e.as_str()))
         })
         .map(|e| e.into_path())
         .collect::<Vec<PathBuf>>();
@@ -118,14 +114,14 @@ fn main() -> ExitCode {
             if latitude.abs() < 0.001 && longitude.abs() < 0.001 {
                 return None;
             }
-            let make = get_string(&exif, Tag::Make).unwrap_or(UNKNOWN.to_string());
-            let model = get_string(&exif, Tag::Model).unwrap_or(UNKNOWN.to_string());
-            let date = get_datetime(&exif, Tag::DateTimeOriginal).unwrap_or(UNKNOWN.to_string());
+            let make = get_string(&exif, Tag::Make).unwrap_or(UNKNOWN.to_owned());
+            let model = get_string(&exif, Tag::Model).unwrap_or(UNKNOWN.to_owned());
+            let date = get_datetime(&exif, Tag::DateTimeOriginal).unwrap_or(UNKNOWN.to_owned());
             let thumb = match thumb_mode {
                 ThumbMode::Exif => get_thumbnail_data(&exif).and_then(|data| {
                     save_thumbnail(format!("{}/t{}.jpg", thumbs_dir, idx), data)
                 })?,
-                _ => "".to_string(),
+                _ => "".to_owned(),
             };
 
             Some(PhotoInfo {
@@ -147,10 +143,11 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let map_json = serde_json::to_string(&photos).unwrap_or("[]".to_string());
+    let map_json = serde_json::to_string(&photos).unwrap_or("[]".to_owned());
     let html = String::from_utf8_lossy(MAP_HTML).replace("{map:1}", &map_json);
     let mut file = File::create("map.html").expect("Could not create map.html file");
-    file.write_all(html.as_bytes()).expect("Could not write to map.html file");
+    file.write_all(html.as_bytes())
+        .expect("Could not write to map.html file");
     ExitCode::SUCCESS
 }
 
@@ -162,9 +159,9 @@ fn get_coord(exif: &exif::Exif, tag: Tag, tag_ref: Tag, positive_char: &str) -> 
             }
             _ => None,
         })
-        .and_then(|value| {
-            let char = get_string(&exif, tag_ref).unwrap_or(positive_char.to_string());
-            return Some(value * if char.eq(positive_char) { 1.0 } else { -1.0 });
+        .map(|value| {
+            let char = get_string(exif, tag_ref).unwrap_or(positive_char.to_owned());
+            value * if char.eq(positive_char) { 1.0 } else { -1.0 }
         })
 }
 
@@ -176,7 +173,7 @@ fn get_string(exif: &exif::Exif, tag: Tag) -> Option<String> {
                     .map(|s| String::from_utf8_lossy(s))
                     .collect::<String>()
                     .trim()
-                    .to_string(),
+                    .to_owned(),
             ),
             _ => None,
         })
@@ -202,7 +199,7 @@ fn get_thumb_uint(exif: &exif::Exif, tag: Tag) -> usize {
 fn get_thumbnail_data(exif: &exif::Exif) -> Option<&[u8]> {
     let thumb_offset = get_thumb_uint(exif, Tag::JPEGInterchangeFormat);
     let thumb_length = get_thumb_uint(exif, Tag::JPEGInterchangeFormatLength);
-    if (thumb_offset == 0) || (thumb_length <= 0) {
+    if (thumb_offset == 0) || (thumb_length == 0) {
         return None;
     }
     Some(&exif.buf()[thumb_offset..(thumb_offset + thumb_length)])
