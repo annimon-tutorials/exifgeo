@@ -54,6 +54,20 @@ body {
 .photo-details-content p {
   margin: 0.2rem 0;
 }
+.direction-compass {
+  display: inline-flex;
+  width: 1.4em;
+  height: 1.4em;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.direction-arrow {
+  display: inline-block;
+  line-height: 1;
+}
 </style>
 </head>
 
@@ -70,6 +84,7 @@ body {
         <h3>{name}</h3>
         <p><b>Camera:</b> {make} {model}</p>
         <p><b>Date:</b> {date}</p>
+        {direction}
       </div>
     </div>
   </script>
@@ -142,6 +157,17 @@ function photoDetails(feature) {
     const value = feature.get(key);
     content = content.replace(`{${key}}`, value);
   });
+  const direction = feature.get('direction');
+  const reference = feature.get('direction_ref');
+  const referenceLabel = reference === 'T' ? 'true north' : reference === 'M' ? 'magnetic north' : '';
+  let directionContent = '';
+  if (typeof direction === 'number' && Number.isFinite(direction)) {
+    directionContent = `<span class="direction-compass" aria-hidden="true"><span class="direction-arrow" style="transform: rotate(${direction}deg)">↑</span></span> ${direction}°`;
+    if (referenceLabel) directionContent += ` (${referenceLabel})`;
+  } else if (referenceLabel) {
+    directionContent = referenceLabel;
+  }
+  content = content.replace('{direction}', directionContent ? `<p><b>Direction:</b> ${directionContent}</p>` : '');
   return content;
 }
 

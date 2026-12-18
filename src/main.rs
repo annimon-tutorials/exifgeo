@@ -30,6 +30,8 @@ struct PhotoInfo {
     make: String,
     model: String,
     date: String,
+    direction: Option<f64>,
+    direction_ref: Option<String>,
 }
 
 enum ThumbMode {
@@ -133,6 +135,8 @@ fn main() -> ExitCode {
                 make,
                 model,
                 date,
+                direction: get_direction(&exif),
+                direction_ref: get_string(&exif, Tag::GPSImgDirectionRef),
             })
         })
         .collect::<Vec<PhotoInfo>>();
@@ -149,6 +153,16 @@ fn main() -> ExitCode {
     file.write_all(html.as_bytes())
         .expect("Could not write to map.html file");
     ExitCode::SUCCESS
+}
+
+fn get_direction(exif: &exif::Exif) -> Option<f64> {
+    exif.get_field(Tag::GPSImgDirection, In::PRIMARY)
+        .and_then(|field| match &field.value {
+            Value::Rational(values) => values.first().filter(|value| value.denom != 0),
+            _ => None,
+        })
+        .map(|value| value.to_f64())
+        .filter(|value| *value >= 0.0 && *value < 360.0)
 }
 
 fn get_coord(exif: &exif::Exif, tag: Tag, tag_ref: Tag, positive_char: &str) -> Option<f64> {
